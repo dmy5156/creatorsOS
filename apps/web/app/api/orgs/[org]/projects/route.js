@@ -1,8 +1,6 @@
 import { auth } from "@clerk/nextjs/server";
-import postgres from "postgres";
+import { inWorkspace } from "../../../../database.mjs";
 import { access, titleOf } from "../../../../access.mjs";
-
-let db;
 
 async function projects(request, { params }) {
   const { org } = await params;
@@ -15,9 +13,7 @@ async function projects(request, { params }) {
   if (write && !title) return new Response(null, { status: 422 });
   if (!process.env.DATABASE_URL) return new Response(null, { status: 503 });
 
-  db ??= postgres(process.env.DATABASE_URL, { max: 4 });
-  const rows = await db.begin(async (sql) => {
-    await sql`select set_config('app.org_id', ${org}, true)`;
+  const rows = await inWorkspace(org, (sql) => {
     if (write)
       return sql`insert into creator_projects (org_id,title)
       values (${org},${title}) returning id,title`;
