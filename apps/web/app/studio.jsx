@@ -1,27 +1,14 @@
 "use client";
 import { useEffect, useState } from "react";
-import DOMPurify from "dompurify";
+import Visual from "./visual";
 import { SourceEditor } from "../../../packages/studio/src/components/editor/SourceEditor";
-
-function preview(source) {
-  const safe = DOMPurify.sanitize(source, {
-    WHOLE_DOCUMENT: true,
-    USE_PROFILES: { html: true },
-    FORBID_TAGS: ["meta", "base", "link", "form", "iframe", "object", "embed", "a"],
-    FORBID_ATTR: ["srcset", "ping", "action", "formaction"],
-  });
-  return (
-    `<!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">` +
-    safe
-  );
-}
 
 export default function Studio({ project, url, editable, close }) {
   const [doc, setDoc] = useState(null);
   const [source, setSource] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
-  const [frame, setFrame] = useState("");
+
   const dirty = doc && doc.source !== source;
   const endpoint = url + "/composition";
   useEffect(() => {
@@ -39,10 +26,6 @@ export default function Studio({ project, url, editable, close }) {
       });
     return () => controller.abort();
   }, [endpoint]);
-  useEffect(() => {
-    const timer = setTimeout(() => setFrame(preview(source)), 300);
-    return () => clearTimeout(timer);
-  }, [source]);
   useEffect(() => {
     if (!dirty) return;
     function warn(event) {
@@ -166,10 +149,18 @@ export default function Studio({ project, url, editable, close }) {
             </button>
           </div>
           <p>
-            {dirty ? "Unsaved · " : ""}1 MiB max · Static preview with scripts and external
-            resources blocked
+            {dirty ? "Unsaved · " : ""}1 MiB max · Drag clips to move, drag right edges to trim ·
+            Scripts and external resources blocked
           </p>
-          <div className="panes">
+          <Visual
+            source={source}
+            url={url}
+            editable={editable && !busy}
+            change={(value) => {
+              setSource(value);
+              setMessage("");
+            }}
+          >
             <div className="code">
               <SourceEditor
                 filePath="index.html"
@@ -181,13 +172,7 @@ export default function Studio({ project, url, editable, close }) {
                 }}
               />
             </div>
-            <iframe
-              title="Composition preview"
-              sandbox=""
-              referrerPolicy="no-referrer"
-              srcDoc={frame}
-            />
-          </div>
+          </Visual>
         </>
       )}
       <p role="status">{message || (!doc ? "Loading…" : busy ? "Working…" : "")}</p>
