@@ -18,3 +18,13 @@ Open Files on a project. Members and admins can upload or permanently delete fil
 Use /api/orgs/{org}/projects/{project}/files for GET listing (optional cursor), GET or DELETE with an id query, and POST with a URL-encoded name query and a raw application/octet-stream body with Content-Length. Pages contain up to 100 entries. Uploads must be nonempty and at most 25 MiB. Configure the hosting proxy accordingly. Uploads buffer in server memory, so cap concurrency at ingress. Content is untrusted and served only as an attachment. Add scanning before using assets in previews or renders. This version has no multipart uploads or per-team quotas.
 
 Run bun run test. For a live smoke test upload two files of the same name, download both, switch teams and verify the previous project's URL is denied. Switch back and remove one file. Verify the other survives refresh.
+
+## Studio source editing
+
+From Projects select Open Studio. The web app loads the fork's SourceEditor component on demand. Build from a checkout that includes packages/studio/src. Both Next commands use webpack to resolve the editor dependencies in apps/web. No new database migration or local preview daemon is needed.
+
+New projects open with a blank index.html. Enter HTML or select Browse HTML to import a copy of a project upload from the first 100 files (up to 1 MiB). Save writes the source to the private orgs/{org}/projects/{project}/studio/index.html object. Uploaded originals remain separate. Viewers can read and download only. Keep downloads private and treat downloaded HTML as executable content.
+
+GET and PUT at /api/orgs/{org}/projects/{project}/composition use the same ownership check as Files. The editor sends the returned version on save. R2 conditional writes prevent a second tab from overwriting newer content. On conflict download your draft, reopen the editor and reconcile changes manually. Save explicitly before leaving or switching organizations. There is no autosave.
+
+Preview is static, sanitized and sandboxed. Use inline styles and embedded data images. External and relative resources, script execution, timeline playback and rendering are outside this step. Test with two tabs, a viewer and a second organization before deployment.

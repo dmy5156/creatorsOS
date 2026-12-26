@@ -1,9 +1,15 @@
 "use client";
+import dynamic from "next/dynamic";
+const Studio = dynamic(() => import("./studio"), {
+  ssr: false,
+  loading: () => <p>Opening Studio…</p>,
+});
 import Files from "./files";
 import { useEffect, useState } from "react";
 
 export default function Projects({ org, canCreate }) {
   const url = "/api/orgs/" + encodeURIComponent(org) + "/projects";
+  const [selected, setSelected] = useState(null);
   const [items, setItems] = useState(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -41,6 +47,15 @@ export default function Projects({ org, canCreate }) {
     }
   }
 
+  if (selected)
+    return (
+      <Studio
+        project={selected}
+        url={url + "/" + selected.id}
+        editable={canCreate}
+        close={() => setSelected(null)}
+      />
+    );
   return (
     <>
       <h1>Recent projects</h1>
@@ -61,7 +76,10 @@ export default function Projects({ org, canCreate }) {
       {items?.length === 0 && <p>No projects in this workspace yet.</p>}
       {items?.map((item) => (
         <article key={item.id}>
-          {item.title}
+          {item.title}{" "}
+          <button className="open" onClick={() => setSelected(item)}>
+            Open Studio
+          </button>
           <Files url={url + "/" + item.id + "/files"} editable={canCreate} />
         </article>
       ))}
