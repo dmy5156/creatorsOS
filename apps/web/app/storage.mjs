@@ -12,7 +12,7 @@ const headers = { "Cache-Control": "private, no-store" };
 const fail = (status) => new Response(null, { status, headers });
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 let client;
-function storage() {
+export function storage() {
   const { R2_ACCOUNT_ID, R2_BUCKET, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY } = process.env;
   if (!R2_ACCOUNT_ID || !R2_BUCKET || !R2_ACCESS_KEY_ID || !R2_SECRET_ACCESS_KEY) return null;
   client ??= new S3Client({

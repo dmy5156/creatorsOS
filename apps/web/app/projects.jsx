@@ -5,6 +5,7 @@ const Studio = dynamic(() => import("./studio"), {
   loading: () => <p>Opening Studio…</p>,
 });
 import Files from "./files";
+import Jobs from "./jobs";
 import { useEffect, useState } from "react";
 
 export default function Projects({ org, canCreate }) {
@@ -81,6 +82,7 @@ export default function Projects({ org, canCreate }) {
             Open Studio
           </button>
           <Files url={url + "/" + item.id + "/files"} editable={canCreate} />
+          <Jobs url={url + "/" + item.id + "/jobs"} editable={canCreate} />
         </article>
       ))}
     </>
