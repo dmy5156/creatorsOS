@@ -1,0 +1,8 @@
+{
+  "name": "creators-render",
+  "private": true,
+  "workspaces": [],
+  "dependencies": {
+    "@hyperframes/producer": "0.10.74"
+  }
+}

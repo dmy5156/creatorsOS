@@ -1,3 +1,4 @@
+import { snapshot, download } from "./exports.mjs";
 import { Queue, Worker, DelayedError, UnrecoverableError } from "bullmq";
 import Redis from "ioredis";
 import { access } from "./access.mjs";
@@ -38,7 +39,7 @@ function getQueue() {
   return (shared ??= createQueue(connect(process.env.REDIS_URL)));
 }
 
-export async function jobs(request, { org, project }, session, owns, open = getQueue) {
+export async function jobs(request, { org, project }, session, owns, open = getQueue, store) {
   const write = request.method !== "GET";
   const status = access(session, org, write);
   if (status !== 200) return fail(status);
@@ -59,6 +60,7 @@ export async function jobs(request, { org, project }, session, owns, open = getQ
       const canceled = job.returnvalue?.canceled || (await redis.exists(cancelKey(job.id)));
       return {
         id: job.id,
+        kind: job.name,
         state: canceled ? "canceled" : state,
         progress: job.progress,
         attempts: job.attemptsMade,
@@ -72,10 +74,15 @@ export async function jobs(request, { org, project }, session, owns, open = getQ
       // Namespace client retries so another project cannot claim the same job.
       const jobId = project + "-" + key;
       if (await redis.exists(cancelKey(jobId))) return json({ id: key, state: "canceled" });
+      const kind = request.headers.get("x-job-kind") ?? "inventory";
+      if (!["render", "inventory"].includes(kind)) return fail(400);
+      const prior = await find(jobId);
+      if (prior) return prior.name === kind ? json({ id: key }, 202) : fail(409);
+      if (kind === "render") await snapshot({ org, project }, key, store);
       // Index first so a failed second write never creates an invisible job.
       await redis.zadd(index, "NX", Date.now(), key);
       await redis.expire(index, retention);
-      await queue.add("inventory", { org, project }, { jobId });
+      await queue.add(kind, { org, project, kind, id: key }, { jobId });
       return json({ id: key }, 202);
     }
     if (id !== null) {
@@ -84,6 +91,12 @@ export async function jobs(request, { org, project }, session, owns, open = getQ
         return (await redis.exists(cancelKey(project + "-" + id)))
           ? json({ id, state: "canceled", progress: 0 })
           : fail(404);
+      if (!write && new URL(request.url).searchParams.has("download")) {
+        const info = await describe(job);
+        if (job.name !== "render" || info.state !== "completed" || !uuid.test(info.result?.output))
+          return fail(404);
+        return await download({ org, project }, id, info.result, store);
+      }
       if (request.method === "DELETE") {
         // Check BullMQ's terminal field and publish cancellation in one Redis operation.
         const accepted = await redis.eval(
@@ -119,8 +132,8 @@ export async function jobs(request, { org, project }, session, owns, open = getQ
       }),
     );
     return json(list.filter(Boolean));
-  } catch {
-    return fail(503);
+  } catch (error) {
+    return fail(error.name === "NoSuchKey" ? 404 : 503);
   }
 }
 

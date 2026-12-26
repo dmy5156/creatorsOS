@@ -26,7 +26,7 @@ export function storage() {
 }
 
 // Only generated IDs can be appended to a verified project prefix.
-function filename(id) {
+export function filename(id) {
   const [token, encoded, ...extra] = id.split(".");
   if (!uuid.test(token) || !encoded || extra.length || encoded.length > 320) return null;
   const name = Buffer.from(encoded, "base64url").toString();
