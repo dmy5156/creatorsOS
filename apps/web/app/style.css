@@ -127,3 +127,100 @@ main:has(.studio) {
     grid-template-columns: 1fr;
   }
 }
+.visual {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 14px;
+  margin: 14px 0;
+}
+.visual iframe {
+  width: 100%;
+  aspect-ratio: 16/9;
+  background: white;
+  border: 0;
+  border-radius: 8px;
+}
+.visual aside {
+  max-height: 60vh;
+  overflow: auto;
+  background: white;
+  padding: 12px;
+  border-radius: 10px;
+}
+.visual aside button {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  margin: 3px;
+}
+.visual fieldset {
+  min-width: 0;
+  border: 0;
+  margin: 14px 0;
+  padding: 0;
+}
+.visual label {
+  display: block;
+  font-size: 13px;
+  margin: 5px 0;
+}
+.visual input,
+.visual textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px;
+}
+.timeline {
+  background: #182e31;
+  padding: 16px;
+  border-radius: 12px;
+  color: white;
+  margin: 12px 0;
+}
+.tracks {
+  position: relative;
+  overflow: hidden;
+  margin-top: 12px;
+}
+.tracks div {
+  background: #294043;
+  margin: 4px 0;
+}
+.tracks i {
+  position: absolute;
+  width: 2px;
+  background: #ffb468;
+  inset-block: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.tracks button {
+  position: relative;
+  touch-action: none;
+  cursor: grab;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: #b0ebe0;
+  border-right: 8px solid #55988a;
+  min-width: 12px;
+}
+.tracks button[aria-pressed="true"] {
+  background: #ffe3ab;
+  border-color: #dc9839;
+}
+@media (max-width: 740px) {
+  .visual {
+    grid-template-columns: 1fr;
+  }
+  .visual aside {
+    max-height: 240px;
+  }
+}
+.visual select {
+  display: block;
+  width: 100%;
+  padding: 8px;
+}
+.visual aside {
+  overflow-wrap: anywhere;
+}
