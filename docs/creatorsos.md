@@ -51,7 +51,7 @@ bun run worker
 bun run dev
 ```
 
-Use rediss:// with credentials for hosted Redis. Deploy worker.mjs as a separate long-running Node 22.19+ service with database and bucket read access. Run the web app and workers against the same dedicated Redis database. Keep settings consistent across replicas. The worker handles SIGTERM and SIGINT by draining work.
+Use rediss:// with credentials for hosted Redis. Deploy worker.mjs as a separate long-running Node 22.19+ service with database and bucket read access. Run the web app and workers against the same dedicated Redis database. Keep settings consistent across replicas. Render workers also require Docker, tar and R2 write access as described below. The worker handles SIGTERM and SIGINT by draining work.
 
 Open Background jobs on a project and select Check file usage. The inventory worker verifies project ownership, then counts uploaded objects and bytes under that project's private files prefix. The composition itself is excluded. The job reads current storage when it runs. It does not render video. Progress marks start, ownership check, listing, and completion. Updates poll every 2.5 seconds while expanded. Viewers can inspect jobs. Members and admins can submit, cancel and retry. A manual retry creates a fresh job.
 
@@ -62,3 +62,30 @@ WORKER_CONCURRENCY defaults to four per process. ORG_CONCURRENCY defaults to one
 Redis stores job metadata and the seven-day recent history. BullMQ cleans terminal records lazily. No SQL migration is required. Redis loss can lose jobs. Add a durable SQL outbox and usage ledger before using the queue for billable operations. Queue limits control active work, not submission volume. Apply ingress quotas before public rollout.
 
 Run TEST_REDIS_URL=redis://127.0.0.1:6379 bun run test against a disposable test Redis. The integration test uses a unique queue and two workers. Without TEST_REDIS_URL it is skipped.
+
+## MP4 export
+
+Run the coordinator on a dedicated Linux worker with Node 22.19+, Bun, tar, Docker and private access to PostgreSQL, Redis and R2. Docker control is privileged. Never give the web process or a render container access to its socket. Use separate worker hosts for untrusted tenants and stronger isolation such as microVMs before public uploads. Media scanning and abuse quotas are still needed.
+
+From apps/web on the Linux worker, build dependencies for the target architecture and install the local image:
+
+```sh
+bun install --frozen-lockfile
+cd renderer
+bun install --frozen-lockfile
+docker build -t creators-render:1 .
+cd ..
+bun run worker
+```
+
+Use the same Redis and R2 variables as the web service. Grant both services access to private export objects. Drain old inventory-only workers and deploy the new workers before deploying the web app. Start with WORKER_CONCURRENCY=1 and budget up to 3 GiB RAM and two CPUs per concurrent render plus coordinator overhead. Do not enable public R2 access.
+
+1. Save the project in Studio. Return to Projects and expand Background jobs.
+2. Select Render saved MP4. The API snapshots the last saved HTML. Edits after submission do not change that snapshot. Referenced uploads must stay available until completion. Prefer ID-based media references over filenames.
+3. Download MP4 appears when the job completes. Viewers may download within the same organization. Manual retry uses the latest save. Automatic retries reuse the snapshot.
+
+The jobs POST accepts X-Job-Kind render or inventory. Supply a unique UUID Idempotency-Key per operation and X-Creators-Action jobs. GET with ?id={uuid}&download=1 rechecks roles, project ownership, successful job state and cancellation before streaming the winning attempt. Snapshot and output keys are under orgs/{org}/projects/{project}/exports/{job}/. Configure cleanup of expired and orphaned exports after job history expires. Redis history is seven days. Export objects have no automatic deletion in the app.
+
+The worker stages up to 64 referenced project files totaling 128 MiB and passes a private tar stream into a fresh container. The image runs HyperFrames Producer 0.10.74, Chromium in screenshot mode, FFmpeg and ffprobe. It has no external network, host mounts or service secrets. Scratch space is temporary. H.264 MP4 uses a fixed 1280×720 canvas at 30 fps. Limit clips to 120 seconds total and outputs to 256 MiB. Attempts time out after 15 minutes. This first preset targets numeric clip times and local media, strips scripts and does not support remote assets or arbitrary JavaScript timelines. Check layout and fonts at export size.
+
+For a disposable Redis and the image above, run TEST_REDIS_URL=redis://127.0.0.1:6379 TEST_RENDER_IMAGE=1 bun run test. This exercises the real queue and container with an in-memory storage fixture. Without TEST_RENDER_IMAGE the integration test substitutes a test encoder.

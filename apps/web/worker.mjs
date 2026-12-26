@@ -1,3 +1,4 @@
+import { render } from "./render.mjs";
 import { ListObjectsV2Command } from "@aws-sdk/client-s3";
 import { UnrecoverableError } from "bullmq";
 import { connect, startWorker } from "./app/queue.mjs";
@@ -8,9 +9,11 @@ const store = storage();
 if (!store || !process.env.DATABASE_URL)
   throw Error("Configure database and R2 before starting the worker");
 const connection = connect(process.env.REDIS_URL, true);
-const worker = startWorker(connection, async ({ org, project }, progress, signal) => {
+const worker = startWorker(connection, async (data, progress, signal) => {
+  const { org, project } = data;
   if (!(await ownsProject(org, project))) throw new UnrecoverableError("Project unavailable");
   await progress(10);
+  if (data.kind === "render") return render(data, progress, signal, store);
   let files = 0,
     bytes = 0,
     cursor;
