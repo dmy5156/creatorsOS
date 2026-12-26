@@ -50,3 +50,23 @@ article {
 [role="alert"] {
   color: #982416;
 }
+details {
+  margin-top: 12px;
+}
+summary {
+  color: #155b49;
+  cursor: pointer;
+}
+details div,
+details label {
+  display: block;
+  margin: 12px 0;
+}
+details input {
+  max-width: 90%;
+}
+details button {
+  margin: 6px;
+  padding: 6px 10px;
+  cursor: pointer;
+}

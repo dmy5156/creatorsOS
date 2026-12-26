@@ -1,4 +1,5 @@
 "use client";
+import Files from "./files";
 import { useEffect, useState } from "react";
 
 export default function Projects({ org, canCreate }) {
@@ -59,7 +60,10 @@ export default function Projects({ org, canCreate }) {
       {!items && !error && <p>Loading projects…</p>}
       {items?.length === 0 && <p>No projects in this workspace yet.</p>}
       {items?.map((item) => (
-        <article key={item.id}>{item.title}</article>
+        <article key={item.id}>
+          {item.title}
+          <Files url={url + "/" + item.id + "/files"} editable={canCreate} />
+        </article>
       ))}
     </>
   );
