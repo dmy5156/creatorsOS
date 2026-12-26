@@ -121,3 +121,52 @@ export async function handleFiles(request, { org, project }, session, owns, conn
     return fail(error.name === "NoSuchKey" ? 404 : 502);
   }
 }
+
+// Keep the canonical composition outside the user-managed upload prefix.
+export async function composition(request, { org, project }, session, owns, connect = storage) {
+  const write = request.method === "PUT";
+  const status = access(session, org, write);
+  if (status !== 200) return fail(status);
+  if (!/^org_[a-zA-Z0-9_-]+$/.test(org) || !uuid.test(project)) return fail(404);
+  try {
+    if (!(await owns(org, project))) return fail(404);
+    const store = connect();
+    if (!store) return fail(503);
+    const { client, Bucket } = store;
+    const object = { Bucket, Key: "orgs/" + org + "/projects/" + project + "/studio/index.html" };
+    if (!write) {
+      const result = await client.send(new GetObjectCommand(object));
+      return Response.json(
+        { source: await result.Body.transformToString(), version: result.ETag },
+        { headers },
+      );
+    }
+    if (request.headers.get("content-type") !== "text/plain;charset=UTF-8") return fail(415);
+    const version = request.headers.get("if-match");
+    if (!version || !/^(new|"[A-Za-z0-9-]+")$/.test(version)) return fail(428);
+    const size = Number(request.headers.get("content-length"));
+    if (!Number.isSafeInteger(size) || size < 1 || !request.body) return fail(400);
+    if (size > 1024 * 1024) return fail(413);
+    const chunks = [];
+    let bytes = 0;
+    for await (const chunk of request.body) {
+      bytes += chunk.length;
+      if (bytes > size) return fail(413);
+      chunks.push(chunk);
+    }
+    if (bytes !== size) return fail(400);
+    const saved = await client.send(
+      new PutObjectCommand({
+        ...object,
+        Body: Buffer.concat(chunks),
+        ContentType: "text/plain; charset=utf-8",
+        ...(version === "new" ? { IfNoneMatch: "*" } : { IfMatch: version }),
+      }),
+    );
+    return Response.json({ version: saved.ETag }, { headers });
+  } catch (error) {
+    if (!write && error.name === "NoSuchKey")
+      return Response.json({ source: null, version: "new" }, { headers });
+    return fail([409, 412].includes(error.$metadata?.httpStatusCode) ? 409 : 502);
+  }
+}
